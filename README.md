@@ -386,3 +386,13 @@ entropy-router/
 - **Not yet implemented (post-v1):** streaming SSE, Redis semantic cache,
   embedding classifier, per-user budgets, and confidence-based escalation.
   The provider and router interfaces leave room for each.
+
+## Contributing
+
+Bug reports, routing-quality results, and pull requests are welcome. See
+[CONTRIBUTING.md](CONTRIBUTING.md) for setup and review expectations. Report
+security issues privately via [SECURITY.md](SECURITY.md).
+
+## License
+
+MIT. See [LICENSE](LICENSE).
