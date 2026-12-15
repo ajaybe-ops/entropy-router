@@ -1,0 +1,78 @@
+services:
+  ollama:
+    image: ollama/ollama:latest
+    ports:
+      - "11434:11434"
+    volumes:
+      - ollama-data:/root/.ollama
+    healthcheck:
+      test: ["CMD-SHELL", "ollama list >/dev/null 2>&1 || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 10s
+    restart: unless-stopped
+    # NVIDIA GPU (Linux + nvidia-container-toolkit). Remove for CPU-only.
+    # deploy:
+    #   resources:
+    #     reservations:
+    #       devices:
+    #         - driver: nvidia
+    #           count: 1
+    #           capabilities: [gpu]
+
+  ollama-init:
+    image: ollama/ollama:latest
+    depends_on:
+      ollama:
+        condition: service_healthy
+    environment:
+      OLLAMA_HOST: http://ollama:11434
+    entrypoint: ["/bin/sh", "-c"]
+    command: ["ollama pull llama3.1:8b"]
+    restart: "no"
+
+  gateway:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    ports:
+      - "8000:8000"
+    environment:
+      OLLAMA_BASE_URL: http://ollama:11434
+      OLLAMA_MODEL: llama3.1:8b
+      ROUTER_THRESHOLD: ${ROUTER_THRESHOLD:-0.55}
+      ROUTER_SHADOW_MODE: ${ROUTER_SHADOW_MODE:-false}
+      ROUTER_FALLBACK_ENABLED: ${ROUTER_FALLBACK_ENABLED:-true}
+      ROUTER_DB_PATH: /data/router.db
+      ROUTER_JSON_LOGS: ${ROUTER_JSON_LOGS:-true}
+      ROUTER_LOG_LEVEL: ${ROUTER_LOG_LEVEL:-INFO}
+      API_BASE_URL: ${API_BASE_URL:-https://api.together.xyz/v1}
+      API_KEY: ${API_KEY:-}
+      API_MODEL: ${API_MODEL:-meta-llama/Llama-3.3-70B-Instruct-Turbo}
+      API_INPUT_COST_PER_1M_USD: ${API_INPUT_COST_PER_1M_USD:-0.90}
+      API_OUTPUT_COST_PER_1M_USD: ${API_OUTPUT_COST_PER_1M_USD:-0.90}
+    volumes:
+      - gateway-data:/data
+    depends_on:
+      ollama:
+        condition: service_healthy
+      ollama-init:
+        condition: service_completed_successfully
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "python",
+          "-c",
+          "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/healthz', timeout=3)",
+        ]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 20s
+    restart: unless-stopped
+
+volumes:
+  ollama-data:
+  gateway-data:
